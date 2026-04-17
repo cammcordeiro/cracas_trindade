@@ -1,0 +1,218 @@
+---
+title: "InterHabitats Ciência Cidadã"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: columns
+    social: menu
+    theme:
+      version: 5
+      bg: "#FFFFFF"
+      fg: "#000000" 
+      primary: "#000000"
+      navbar-bg: "#FF0000"
+      base_font: 
+        google: Prompt
+      heading_font:
+        google: Sen
+      code_font:
+        google: 
+          # arguments to sass::font_google() 
+          family: JetBrains Mono
+          local: false
+---
+
+# Cracas como modelo ecológico
+
+## Column {.sidebar data-width="250"}
+
+![](logoSeaParadise.png){width="200" height="59"}
+
+------------------------------------------------------------------------
+
+### Ciencia Cidadã e Conservação na Ilha da Trindade
+
+As vocações da Sea Paradise, de exploração e descoberta de pontos de mergulho e a paixão pelo oceano foram o caminho inicial para a colaboração de Fernando e sua equipe para apoiar diversas iniciativas de pesquisa. Entender estes ambientes é o primeiro passo para conservá-los, e a Sea Paradise tem atuado apoiando iniciativas de pesquisa, ciência cidadã e conservação em Fernando de Noronha. Desde 2018, com a chegada da espécie exótica invasora, o peixe-leão, aos recifes de Noronha, a equipe Sea Paradise tem ido cada vez mais fundo para defender os recifes de Noronha desta ameaça. Aqui, compartilhamos os dados de remoção de peixes-leão coletados por mergulhadores voluntários para apoiar a comunidade de pesquisa e a conservação.
+
+## Row {data-width="450"}
+
+### *Mapa de capturas*
+
+```{r teste}
+library(crosstalk)
+library(leaflet)
+library(bslib)
+library(tidyverse)
+library(plotly)
+library(flexdashboard)
+
+# Use crosstalk to create a client-side filter between the map and slider
+quake_dat <- SharedData$new(quakes)
+map_filter <- filter_slider("mag", "Magnitude", quake_dat, ~mag)
+# map_quakes <- leaflet(quake_dat) |> addTiles() |> addCircleMarkers()
+
+leaflet(quake_dat) |> addTiles() |> addCircleMarkers()
+
+# page_sidebar(
+#   title = "Client-side filtering",
+#   sidebar = map_filter,
+#   # Can also put other bslib components here
+#   # like cards, value boxes, etc.
+#   map_quakes
+# )
+
+df <- readxl::read_excel("~/Meu Drive (cammcordeiro@gmail.com)/PARCERIAS/SeaParadise/dados_fake.xlsx") %>%
+  mutate(data = ymd(data))
+
+# ---- RESUMOS ----
+df_time <- df %>%
+  group_by(data) %>%
+  summarise(total = sum(quantidade))
+
+df_col <- df %>%
+  group_by(coletor) %>%
+  summarise(total = sum(quantidade)) %>%
+  arrange(desc(total))
+
+top3 <- df_col %>% slice(1:3)
+
+max_value <- max(df_col$total)
+top_value <- top3$total[1]
+
+
+```
+
+## Row {data-height="350"}
+
+### *Capturas no tempo*
+
+```{r}
+
+p <- ggplot(df_time, aes(data, total)) +
+  geom_line(color = "#2C7DA0", linewidth = 1.2) +
+  geom_point(color = "#1B4965", size = 2) +
+  labs(x = "Data da captura", y = "Peixes capturados (n)") +
+  theme_classic()
+
+ggplotly(p)
+
+```
+
+### *Total capturadado até o momento*
+
+```{r}
+
+gauge(
+  value = top_value,
+  min = 0,
+  max = max_value,
+  symbol = " peixes",
+  gaugeSectors(
+    success = c(max_value * 0.7, max_value),
+    warning = c(max_value * 0.4, max_value * 0.7),
+    danger = c(0, max_value * 0.4)
+  )
+)
+
+```
+
+## Row {data-width="250"}
+
+### *Campeões de remoção*
+
+```{r}
+
+library(htmltools)
+
+tags$div(
+  style = "font-size:20px; line-height:1.8;",
+  tags$p(paste0("🥇 ", top3$coletor[1], " — ", top3$total[1], " peixes")),
+  tags$p(paste0("🥈 ", top3$coletor[2], " — ", top3$total[2], " peixes")),
+  tags$p(paste0("🥉 ", top3$coletor[3], " — ", top3$total[3], " peixes"))
+)
+
+```
+
+![](chatGPT_peixeLeao.png){width="200"}
+
+------------------------------------------------------------------------
+
+# Dados abióticos e monitoramento ambiental
+
+## Column {.sidebar data-width="250"}
+
+![](logoSeaParadise.png){width="200" height="59"}
+
+### Ciencia Cidadã e Conservação em Fernando de Noronha
+
+Em parceria com pesquisadores da Universidade Estadual do Norte Fluminense (Cesar Cordeiro) e do PELD Ilhas Oceânicas, a equipe do Sea Paradise tem apoiado a coleta de dados abióticos em Fernando de Noronha, incluindo a temperatura da água em diferentes profundidades. Estes dados são fundamentais para entender as condições ambientais dos recifes mesofóticos e como elas podem estar mudando ao longo do tempo, especialmente em face das mudanças climáticas.
+
+## Row 
+
+### *Temperatura do entremares na Ilha da Trindade*
+
+```{r}
+
+dados <- read.csv("~/Meu Drive (cammcordeiro@gmail.com)/PARCERIAS/@LECAR/PELD/NORONHA/abioticos/dados_boia_Noronha_2023-10-24_2025-01-03.csv") %>% 
+  mutate(utc_timestamp = as.POSIXct(utc_timestamp)) 
+
+dados_f <- read.csv("~/Meu Drive (cammcordeiro@gmail.com)/PARCERIAS/@LECAR/PELD/NORONHA/abioticos/noronha_fundo.csv") %>% 
+  mutate(time = as.POSIXct(time))
+
+all <- dados %>% 
+  dplyr::rename(time = utc_timestamp, 
+                temp = value,
+                profundidade = sensor_position) %>% 
+  select(time, temp, profundidade) %>% 
+  mutate(profundidade = ifelse(profundidade == 1, "1m", "27m"),
+  ) %>% 
+  distinct() %>% 
+  bind_rows(dados_f %>% 
+              select(-sensor) %>% 
+              filter(time > "2024-10-06" & time < "2025-04-25")) %>% 
+  mutate(profundidade = factor(profundidade, levels = c("1m", "15m", "27m", "45m", "70m"))) %>% 
+  arrange(time) 
+
+# p <- all %>% 
+#   ggplot(aes(x = time, y = temp, colour = profundidade)) + 
+#     geom_path(alpha = 0.6) +
+#     geom_smooth(alpha = 0.4, linewidth = 0.3) +
+#     theme_classic() +
+#     theme(legend.position = "") +
+#     labs(y = expression("Temperatura da água ("*degree*C*")"), x = "Data")
+# 
+# ggplotly(p)
+
+fig <- plot_ly(all, type = 'scatter', mode = 'lines') %>%
+  add_trace(x = ~time, y = ~temp, color = ~profundidade) %>%
+  layout(showlegend = F,
+         xaxis = list(rangeslider = list(visible = T),
+                      rangeselector=list(
+                        buttons=list(
+                          # list(count=1, label="1 mês", step="month", stepmode="backward"),
+                          list(count=6, label="6 meses", step="month", stepmode="backward"),
+                          list(count=1, label="Último ano", step="year", stepmode="todate"),
+                          list(count=1, label="1 ano", step="year", stepmode="backward"),
+                          list(step="all")
+                        ))))
+
+fig
+
+
+```
+
+## Row 
+
+### *Variação da temperatura na coluna d'água*
+
+```{r}
+
+all %>% 
+  ggplot(aes(x = profundidade, y = temp, fill = profundidade, color = profundidade)) + 
+    geom_boxplot(alpha = 0.6) +
+    theme_classic() +
+    theme(legend.position = "",
+          legend.title = element_blank()) +
+    labs(y = expression("Temperatura da água ("*degree*C*")"), x = "Profundidade") 
+
+
+```
